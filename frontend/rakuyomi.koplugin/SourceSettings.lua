@@ -71,7 +71,7 @@ local function mapSettingDefinitionToValueDefinition(setting_definition)
       placeholder = 'Not support login'
     }
   elseif setting_definition.type == 'button' then
-   return {
+    return {
       type = 'button',
       key = setting_definition.key,
       title = setting_definition.title,
