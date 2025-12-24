@@ -65,7 +65,6 @@ in {
     sshpass
     pkg-config
     freetype
-    freetype-sys
     fontconfig
   ] ++ lib.optionals (!stdenv.isDarwin) [
     mold-wrapped
@@ -93,7 +92,6 @@ in {
   languages.rust = {
     enable = true;
     channel = "stable";
-    version = "1.91.1";
   };
 
   # Enable cachix
