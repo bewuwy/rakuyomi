@@ -30,6 +30,7 @@ pub struct UpdateableSettings {
     storage_path: Option<PathBuf>,
     concurrent_requests_pages: Option<usize>,
     api_sync: Option<String>,
+    anilist_token: Option<String>,
     enabled_cron_check_mangas_update: bool,
     source_skip_cron: Option<String>,
 }
@@ -43,6 +44,7 @@ impl UpdateableSettings {
         settings.storage_path = self.storage_path;
         settings.concurrent_requests_pages = self.concurrent_requests_pages;
         settings.api_sync = self.api_sync;
+        settings.anilist_token = self.anilist_token;
         settings.enabled_cron_check_mangas_update = self.enabled_cron_check_mangas_update;
         settings.source_skip_cron = self.source_skip_cron;
     }
@@ -59,6 +61,7 @@ impl From<&Settings> for UpdateableSettings {
             storage_path: value.storage_path.clone(),
             concurrent_requests_pages: value.concurrent_requests_pages,
             api_sync: value.api_sync.clone(),
+            anilist_token: value.anilist_token.clone(),
             enabled_cron_check_mangas_update: value.enabled_cron_check_mangas_update,
             source_skip_cron: value.source_skip_cron.clone(),
         }

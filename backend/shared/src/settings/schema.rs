@@ -87,6 +87,10 @@ pub struct Settings {
     #[serde(default)]
     pub api_sync: Option<String>,
 
+    /// AniList access token used to sync reading progress.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anilist_token: Option<String>,
+
     #[serde(default = "default_false")]
     pub enabled_cron_check_mangas_update: bool,
 

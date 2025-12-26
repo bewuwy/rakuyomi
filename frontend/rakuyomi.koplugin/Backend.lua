@@ -470,6 +470,19 @@ function Backend.markChapterAsRead(source_id, manga_id, chapter_id, value)
   })
 end
 
+--- Syncs the last read chapter to AniList, if configured.
+--- @return SuccessfulResponse<{ synced: boolean, message: string|nil }>|ErrorResponse
+function Backend.syncAniListLastRead(manga_title, chapter_number)
+  return Backend.requestJson({
+    path = "/anilist/sync-last-read",
+    method = "POST",
+    body = {
+      manga_title = manga_title,
+      chapter_number = chapter_number,
+    }
+  })
+end
+
 --- Lists information about the installed sources.
 --- @return SuccessfulResponse<SourceInformation[]>|ErrorResponse
 function Backend.listInstalledSources()

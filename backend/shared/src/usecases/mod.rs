@@ -1,4 +1,5 @@
 pub mod add_manga_to_library;
+pub mod anilist_sync;
 pub mod check_mangas_update;
 pub mod check_update;
 pub mod clear_notifications;
@@ -34,6 +35,7 @@ pub mod update_last_read_chapter;
 pub mod update_settings;
 
 pub use add_manga_to_library::add_manga_to_library;
+pub use anilist_sync::sync_last_read_to_anilist;
 pub use check_mangas_update::check_mangas_update;
 pub use check_mangas_update::run_manga_cron;
 pub use check_update::check_update;

@@ -671,6 +671,33 @@ end
 
 --- @private
 --- @param chapter Chapter
+function ChapterListing:syncAniListLastRead(chapter)
+  local chapter_number = chapter.chapter_num
+  local manga_title = self.manga and self.manga.title or nil
+
+  if chapter_number == nil or manga_title == nil then
+    return
+  end
+
+  Trapper:wrap(function()
+    local response = Backend.syncAniListLastRead(manga_title, chapter_number)
+
+    if response.type == 'ERROR' then
+      logger.warn("AniList sync failed: ", response.message)
+      return
+    end
+
+    local body = response.body
+
+    if body ~= nil and body.message ~= nil then
+      local prefix = body.synced and "AniList sync: " or "AniList sync skipped: "
+      logger.info(prefix, body.message)
+    end
+  end)
+end
+
+--- @private
+--- @param chapter Chapter
 --- @param download_job DownloadChapter|nil
 function ChapterListing:openChapterOnReader(chapter, download_job)
   self:downloadChapter(chapter, download_job, function(manga_path)
@@ -696,6 +723,8 @@ function ChapterListing:openChapterOnReader(chapter, download_job)
       Backend.markChapterAsRead(chapter.source_id, chapter.manga_id, chapter.id)
 
       self:updateChapterList()
+
+      self:syncAniListLastRead(chapter)
 
       if nextChapter ~= nil then
         logger.info("opening next chapter", nextChapter)
