@@ -21,19 +21,41 @@ Any source that can run on [Aidoku](https://github.com/Aidoku) can also run on [
     
     "https://aidoku-community.github.io/sources/index.min.json"
   ],
-  "languages": ["en"],
-  "anilist_token": "paste-your-anilist-token-here"
+  "languages": ["en"]
 }
 ```
 
-If you do not plan to use AniList, simply remove the `anilist_token` line.
+### Optional: Getting an AniList token
+You need an AniList OAuth token to sync progress.
 
-## Copying the Plugin to Your Device
+```json,downloadable:settings.json
+{
+  "$schema": "https://github.com/tachibana-shin/rakuyomi/releases/download/main/settings.schema.json",
+  "source_lists": [
+    "https://raw.githubusercontent.com/tachibana-shin/aidoku-community-sources/gh-pages/index.min.json",
+    
+    "https://aidoku-community.github.io/sources/index.min.json"
+  ],
+  "languages": ["en"],
+  "anilist_token": "YOUR_ANILIST_TOKEN"
+}
+```
 
-## Getting an AniList token
-You need an AniList OAuth token to sync progress. Quick way to get one for personal use:
+1. Open https://anilist.co/settings/developer and create a new app. Set the redirect URI to `https://anilist.co/api/v2/oauth/pin`.
 
-1. Open https://anilist.co/settings/developer and create a new app. Set the redirect URI to `https://anilist.co/api/v2/oauth/pin` (works without hosting anything).
+Then there are two ways to get the token, explained below. Tokens eventually expire (after 365 days); repeat the steps if sync stops working.
+
+#### Using the helper script
+
+2. Run the script:
+   ```sh
+   python3 tools/get_anilist_token.py
+   ```
+3. Enter your client ID and secret when prompted, then follow the instructions to log in and copy your access token.
+4. Paste the token into your `anilist_token` setting in `settings.json`.
+
+#### Manual way
+
 2. Build an authorize URL and open it in your browser (replace `CLIENT_ID` with yours):
   `https://anilist.co/api/v2/oauth/authorize?client_id=CLIENT_ID&response_type=code&redirect_uri=https://anilist.co/api/v2/oauth/pin`
 3. After you approve, AniList shows a code. Copy it.
@@ -48,7 +70,7 @@ You need an AniList OAuth token to sync progress. Quick way to get one for perso
   ```
 5. The JSON response contains `access_token`. Put that value in your `anilist_token` setting.
 
-Tokens eventually expire; repeat the steps if sync stops working.
+## Copying the Plugin to Your Device
 
 1. Extract the `.zip` file containing the plugin. You should find a `rakuyomi.koplugin` folder inside.
 2. Connect your e-reader to your computer.
