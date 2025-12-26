@@ -128,6 +128,7 @@ pub struct ChapterInformation {
 pub struct MangaState {
     pub preferred_scanlator: Option<String>,
     pub anilist_id: Option<i64>,
+    pub anilist_auto_sync: bool,
 }
 
 #[derive(Default)]

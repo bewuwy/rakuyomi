@@ -402,6 +402,22 @@ function LibraryView:onContextMenuChoice(item)
     },
     {
       {
+        text = Icons.SYNC .. " Sync to AniList",
+        callback = function()
+          UIManager:close(dialog_context_menu)
+          self:_manualAniListSync(manga)
+        end
+      },
+      {
+        text = Icons.FA_GEAR .. " AniList Auto-sync",
+        callback = function()
+          UIManager:close(dialog_context_menu)
+          self:_showAniListAutoSyncDialog(manga)
+        end
+      }
+    },
+    {
+      {
         text = "Remove from Library",
         callback = function()
           UIManager:close(dialog_context_menu)
@@ -469,6 +485,109 @@ function LibraryView:_handleRemoveFromLibrary(manga)
       self:onClose()
     end
   })
+end
+
+--- Manual AniList sync for the most recently read chapter of a manga
+--- @private
+function LibraryView:_manualAniListSync(manga)
+  Trapper:wrap(function()
+    -- First get the chapters to find the last read one
+    local chapters_response = Backend.listCachedChapters(manga.source.id, manga.id)
+
+    if chapters_response.type == 'ERROR' then
+      ErrorDialog:show(_("Failed to get chapters: ") .. chapters_response.message)
+      return
+    end
+
+    local chapters = chapters_response.body
+    local last_read_chapter = nil
+
+    for _, chapter in ipairs(chapters) do
+      if chapter.read then
+        if last_read_chapter == nil or
+            (chapter.chapter_num and last_read_chapter.chapter_num and chapter.chapter_num > last_read_chapter.chapter_num) then
+          last_read_chapter = chapter
+        end
+      end
+    end
+
+    if last_read_chapter == nil then
+      UIManager:show(InfoMessage:new {
+        text = _("No read chapters to sync."),
+        timeout = 2
+      })
+      return
+    end
+
+    local response = LoadingDialog:showAndRun(
+      _("Syncing to AniList..."),
+      function()
+        return Backend.syncAniListLastRead(
+          manga.source.id,
+          manga.id,
+          manga.title,
+          last_read_chapter.chapter_num
+        )
+      end
+    )
+
+    if response.type == 'ERROR' then
+      ErrorDialog:show(_("AniList sync failed: ") .. response.message)
+      return
+    end
+
+    local body = response.body
+    if body and body.synced then
+      UIManager:show(InfoMessage:new {
+        text = body.message or _("Synced to AniList"),
+        timeout = 2
+      })
+    else
+      UIManager:show(InfoMessage:new {
+        text = body and body.message or _("AniList sync skipped"),
+        timeout = 2
+      })
+    end
+  end)
+end
+
+--- Show dialog to toggle AniList auto-sync for a manga
+--- @private
+function LibraryView:_showAniListAutoSyncDialog(manga)
+  Trapper:wrap(function()
+    -- Get current auto-sync state
+    local response = Backend.getAniListAutoSync(manga.source.id, manga.id)
+    local current_state = true -- Default to enabled
+
+    if response.type == 'SUCCESS' and response.body then
+      current_state = response.body.auto_sync
+    end
+
+    local status_text = current_state and _("enabled") or _("disabled")
+
+    UIManager:show(ConfirmBox:new {
+      text = _("AniList auto-sync is currently ") .. status_text .. ".\n\n" ..
+          _("When enabled, your reading progress will be automatically synced to AniList after finishing each chapter.\n\n") ..
+          _("Do you want to ") .. (current_state and _("disable") or _("enable")) .. _(" it?"),
+      ok_text = current_state and _("Disable") or _("Enable"),
+      ok_callback = function()
+        Trapper:wrap(function()
+          local set_response = Backend.setAniListAutoSync(manga.source.id, manga.id, not current_state)
+
+          if set_response.type == 'ERROR' then
+            ErrorDialog:show(_("Failed to update setting: ") .. set_response.message)
+            return
+          end
+
+          local new_status = (not current_state) and _("enabled") or _("disabled")
+          UIManager:show(InfoMessage:new {
+            text = _("AniList auto-sync ") .. new_status,
+            timeout = 2
+          })
+        end)
+      end
+    })
+  end)
 end
 
 --- @private

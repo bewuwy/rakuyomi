@@ -671,7 +671,8 @@ end
 
 --- @private
 --- @param chapter Chapter
-function ChapterListing:syncAniListLastRead(chapter)
+--- @param force_sync boolean|nil If true, sync even if auto-sync is disabled
+function ChapterListing:syncAniListLastRead(chapter, force_sync)
   local chapter_number = chapter.chapter_num
   local manga_title = self.manga and self.manga.title or nil
   local source_id = chapter.source_id
@@ -682,6 +683,17 @@ function ChapterListing:syncAniListLastRead(chapter)
   end
 
   Trapper:wrap(function()
+    -- Check if auto-sync is enabled (unless force_sync is true)
+    if not force_sync then
+      local auto_sync_response = Backend.getAniListAutoSync(source_id, manga_id)
+      if auto_sync_response.type == 'SUCCESS' and auto_sync_response.body then
+        if not auto_sync_response.body.auto_sync then
+          logger.info("AniList auto-sync disabled for this manga, skipping")
+          return
+        end
+      end
+    end
+
     local response = Backend.syncAniListLastRead(source_id, manga_id, manga_title, chapter_number)
 
     if response.type == 'ERROR' then

@@ -1253,7 +1253,7 @@ impl Database {
         let maybe_row = sqlx::query_as!(
             MangaStateRow,
             r#"
-                SELECT source_id, manga_id, preferred_scanlator, anilist_id
+                SELECT source_id, manga_id, preferred_scanlator, anilist_id, anilist_auto_sync AS "anilist_auto_sync: bool"
                 FROM manga_state
                 WHERE source_id = ?1 AND manga_id = ?2;
             "#,
@@ -1273,16 +1273,18 @@ impl Database {
 
         sqlx::query!(
             r#"
-                INSERT INTO manga_state (source_id, manga_id, preferred_scanlator, anilist_id)
-                VALUES (?1, ?2, ?3, ?4)
+                INSERT INTO manga_state (source_id, manga_id, preferred_scanlator, anilist_id, anilist_auto_sync)
+                VALUES (?1, ?2, ?3, ?4, ?5)
                 ON CONFLICT DO UPDATE SET
                     preferred_scanlator = excluded.preferred_scanlator,
-                    anilist_id = excluded.anilist_id
+                    anilist_id = excluded.anilist_id,
+                    anilist_auto_sync = excluded.anilist_auto_sync
             "#,
             source_id,
             manga_id,
             state.preferred_scanlator,
             state.anilist_id,
+            state.anilist_auto_sync,
         )
         .execute(&self.pool)
         .await
@@ -1309,6 +1311,33 @@ impl Database {
             source_id,
             manga_id_value,
             anilist_id,
+        )
+        .execute(&self.pool)
+        .await
+        .unwrap();
+    }
+
+    pub async fn get_anilist_auto_sync(&self, manga_id: &MangaId) -> bool {
+        self.find_manga_state(manga_id)
+            .await
+            .map(|state| state.anilist_auto_sync)
+            .unwrap_or(true) // Default to true
+    }
+
+    pub async fn set_anilist_auto_sync(&self, manga_id: &MangaId, auto_sync: bool) {
+        let source_id = manga_id.source_id().value();
+        let manga_id_value = manga_id.value();
+
+        sqlx::query!(
+            r#"
+                INSERT INTO manga_state (source_id, manga_id, anilist_auto_sync)
+                VALUES (?1, ?2, ?3)
+                ON CONFLICT DO UPDATE SET
+                    anilist_auto_sync = excluded.anilist_auto_sync
+            "#,
+            source_id,
+            manga_id_value,
+            auto_sync,
         )
         .execute(&self.pool)
         .await
@@ -1946,6 +1975,7 @@ struct MangaStateRow {
     manga_id: String,
     preferred_scanlator: Option<String>,
     anilist_id: Option<i64>,
+    anilist_auto_sync: bool,
 }
 
 impl From<MangaStateRow> for MangaState {
@@ -1953,6 +1983,7 @@ impl From<MangaStateRow> for MangaState {
         Self {
             preferred_scanlator: value.preferred_scanlator,
             anilist_id: value.anilist_id,
+            anilist_auto_sync: value.anilist_auto_sync,
         }
     }
 }

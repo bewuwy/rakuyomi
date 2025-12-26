@@ -1,5 +1,5 @@
 use axum::extract::State as StateExtractor;
-use axum::{routing::post, Json, Router};
+use axum::{routing::{get, post}, Json, Router};
 use log::{info, warn};
 use serde::{Deserialize, Serialize};
 use shared::model::MangaId;
@@ -22,8 +22,29 @@ struct SyncLastReadResponse {
     message: Option<String>,
 }
 
+#[derive(Deserialize)]
+struct AutoSyncRequest {
+    source_id: String,
+    manga_id: String,
+}
+
+#[derive(Deserialize)]
+struct SetAutoSyncRequest {
+    source_id: String,
+    manga_id: String,
+    auto_sync: bool,
+}
+
+#[derive(Serialize)]
+struct AutoSyncResponse {
+    auto_sync: bool,
+}
+
 pub fn routes() -> Router<State> {
-    Router::new().route("/anilist/sync-last-read", post(sync_last_read))
+    Router::new()
+        .route("/anilist/sync-last-read", post(sync_last_read))
+        .route("/anilist/auto-sync", get(get_auto_sync))
+        .route("/anilist/auto-sync", post(set_auto_sync))
 }
 
 async fn sync_last_read(
@@ -109,10 +130,9 @@ async fn sync_last_read(
             Ok(Json(SyncLastReadResponse {
                 synced: true,
                 message: Some(format!(
-                    "Progress set to {} for media {}{}",
+                    "Progress set to {} for media {}",
                     result.progress,
-                    result.media_id,
-                    if result.cached { " (cached)" } else { "" }
+                    result.media_id
                 )),
             }))
         }
@@ -128,4 +148,34 @@ async fn sync_last_read(
             }))
         }
     }
+}
+
+async fn get_auto_sync(
+    StateExtractor(State { database, .. }): StateExtractor<State>,
+    Json(request): Json<AutoSyncRequest>,
+) -> Result<Json<AutoSyncResponse>, AppError> {
+    let manga_id = MangaId::from_strings(request.source_id, request.manga_id);
+    let db = database.lock().await;
+    let auto_sync = db.get_anilist_auto_sync(&manga_id).await;
+
+    Ok(Json(AutoSyncResponse { auto_sync }))
+}
+
+async fn set_auto_sync(
+    StateExtractor(State { database, .. }): StateExtractor<State>,
+    Json(request): Json<SetAutoSyncRequest>,
+) -> Result<Json<AutoSyncResponse>, AppError> {
+    let manga_id = MangaId::from_strings(request.source_id, request.manga_id);
+    let db = database.lock().await;
+    db.set_anilist_auto_sync(&manga_id, request.auto_sync).await;
+
+    info!(
+        "AniList auto-sync for {} set to {}",
+        manga_id.value(),
+        request.auto_sync
+    );
+
+    Ok(Json(AutoSyncResponse {
+        auto_sync: request.auto_sync,
+    }))
 }
