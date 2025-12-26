@@ -472,11 +472,13 @@ end
 
 --- Syncs the last read chapter to AniList, if configured.
 --- @return SuccessfulResponse<{ synced: boolean, message: string|nil }>|ErrorResponse
-function Backend.syncAniListLastRead(manga_title, chapter_number)
+function Backend.syncAniListLastRead(source_id, manga_id, manga_title, chapter_number)
   return Backend.requestJson({
     path = "/anilist/sync-last-read",
     method = "POST",
     body = {
+      source_id = source_id,
+      manga_id = manga_id,
       manga_title = manga_title,
       chapter_number = chapter_number,
     }

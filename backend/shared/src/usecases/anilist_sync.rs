@@ -3,6 +3,8 @@ use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
+use crate::{database::Database, model::MangaId};
+
 const ANILIST_GRAPHQL_URL: &str = "https://graphql.anilist.co";
 const MEDIA_SEARCH_QUERY: &str = r#"
 query ($search: String) {
@@ -23,8 +25,9 @@ mutation ($mediaId: Int!, $progress: Int!) {
 
 #[derive(Debug)]
 pub struct AniListSyncResult {
-    pub media_id: i32,
+    pub media_id: i64,
     pub progress: i32,
+    pub cached: bool,
 }
 
 #[derive(Serialize)]
@@ -63,11 +66,17 @@ struct SaveProgressData {
 
 #[derive(Deserialize)]
 struct MediaListEntry {
+    #[allow(dead_code)]
     id: i32,
     progress: Option<i32>,
 }
 
+/// Syncs reading progress to AniList with media ID caching.
+/// First checks the database for a cached AniList media ID, searches only if not found,
+/// then stores the ID for future use.
 pub async fn sync_last_read_to_anilist(
+    db: &Database,
+    manga_id: &MangaId,
     token: &str,
     manga_title: &str,
     chapter_number: f64,
@@ -89,13 +98,25 @@ pub async fn sync_last_read_to_anilist(
 
     let client = Client::new();
 
-    let media_id = search_media_id(&client, title).await?;
+    // Check for cached AniList media ID first
+    let (anilist_media_id, cached) = if let Some(cached_id) = db.get_anilist_id(manga_id).await {
+        (cached_id, true)
+    } else {
+        // Search AniList and cache the result
+        let searched_id = search_media_id(&client, title).await?;
+        let searched_id_i64 = searched_id as i64;
+        db.set_anilist_id(manga_id, searched_id_i64).await;
+        (searched_id_i64, false)
+    };
+
     let progress = progress_from_chapter(chapter_number);
-    let saved_entry = save_progress(&client, token, media_id, progress).await?;
+    // AniList API uses i32 for media IDs
+    let saved_entry = save_progress(&client, token, anilist_media_id as i32, progress).await?;
 
     Ok(AniListSyncResult {
-        media_id,
+        media_id: anilist_media_id,
         progress: saved_entry.progress.unwrap_or(progress),
+        cached,
     })
 }
 

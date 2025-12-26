@@ -127,6 +127,7 @@ pub struct ChapterInformation {
 #[derive(Default, Clone, Debug)]
 pub struct MangaState {
     pub preferred_scanlator: Option<String>,
+    pub anilist_id: Option<i64>,
 }
 
 #[derive(Default)]

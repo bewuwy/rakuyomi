@@ -674,13 +674,15 @@ end
 function ChapterListing:syncAniListLastRead(chapter)
   local chapter_number = chapter.chapter_num
   local manga_title = self.manga and self.manga.title or nil
+  local source_id = chapter.source_id
+  local manga_id = chapter.manga_id
 
-  if chapter_number == nil or manga_title == nil then
+  if chapter_number == nil or manga_title == nil or source_id == nil or manga_id == nil then
     return
   end
 
   Trapper:wrap(function()
-    local response = Backend.syncAniListLastRead(manga_title, chapter_number)
+    local response = Backend.syncAniListLastRead(source_id, manga_id, manga_title, chapter_number)
 
     if response.type == 'ERROR' then
       logger.warn("AniList sync failed: ", response.message)

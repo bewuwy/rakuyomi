@@ -2,6 +2,7 @@ use axum::extract::State as StateExtractor;
 use axum::{routing::post, Json, Router};
 use log::{info, warn};
 use serde::{Deserialize, Serialize};
+use shared::model::MangaId;
 use shared::settings::Settings;
 
 use crate::state::State;
@@ -9,6 +10,8 @@ use crate::AppError;
 
 #[derive(Deserialize)]
 struct SyncLastReadRequest {
+    source_id: Option<String>,
+    manga_id: Option<String>,
     manga_title: Option<String>,
     chapter_number: Option<f64>,
 }
@@ -25,6 +28,7 @@ pub fn routes() -> Router<State> {
 
 async fn sync_last_read(
     StateExtractor(State {
+        database,
         settings,
         settings_path,
         ..
@@ -32,6 +36,8 @@ async fn sync_last_read(
     Json(request): Json<SyncLastReadRequest>,
 ) -> Result<Json<SyncLastReadResponse>, AppError> {
     let SyncLastReadRequest {
+        source_id,
+        manga_id,
         manga_title,
         chapter_number,
     } = request;
@@ -57,6 +63,20 @@ async fn sync_last_read(
         }));
     };
 
+    let Some(source_id) = source_id.filter(|s| !s.is_empty()) else {
+        return Ok(Json(SyncLastReadResponse {
+            synced: false,
+            message: Some("Missing source_id for AniList sync".into()),
+        }));
+    };
+
+    let Some(manga_id_str) = manga_id.filter(|s| !s.is_empty()) else {
+        return Ok(Json(SyncLastReadResponse {
+            synced: false,
+            message: Some("Missing manga_id for AniList sync".into()),
+        }));
+    };
+
     let Some(title) = manga_title
         .as_deref()
         .map(str::trim)
@@ -76,18 +96,23 @@ async fn sync_last_read(
         }));
     };
 
-    match shared::usecases::sync_last_read_to_anilist(&token, &title, chapter_number).await {
+    let manga_id = MangaId::from_strings(source_id, manga_id_str);
+    let db = database.lock().await;
+
+    match shared::usecases::sync_last_read_to_anilist(&db, &manga_id, &token, &title, chapter_number).await {
         Ok(result) => {
             info!(
-                "Synced AniList progress for {} (media {}): {}",
-                title, result.media_id, result.progress
+                "Synced AniList progress for {} (media {}, cached: {}): {}",
+                title, result.media_id, result.cached, result.progress
             );
 
             Ok(Json(SyncLastReadResponse {
                 synced: true,
                 message: Some(format!(
-                    "Progress set to {} for media {}",
-                    result.progress, result.media_id
+                    "Progress set to {} for media {}{}",
+                    result.progress,
+                    result.media_id,
+                    if result.cached { " (cached)" } else { "" }
                 )),
             }))
         }
