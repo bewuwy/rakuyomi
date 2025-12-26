@@ -1,3 +1,4 @@
+mod anilist;
 mod job;
 mod manga;
 mod model;
@@ -72,8 +73,21 @@ async fn main() -> anyhow::Result<()> {
     let database = Database::new(&database_path)
         .await
         .context("couldn't open database file")?;
+
+    info!("Loading settings from: {}", settings_path.display());
     let settings = Settings::from_file(&settings_path)
         .with_context(|| format!("couldn't read settings file at {}", settings_path.display()))?;
+
+    let has_anilist_token = settings
+        .anilist_token
+        .as_ref()
+        .map(|t| !t.trim().is_empty())
+        .unwrap_or(false);
+    info!(
+        "AniList token configured: {} (field present: {})",
+        if has_anilist_token { "yes" } else { "no" },
+        settings.anilist_token.is_some()
+    );
     let source_manager = SourceManager::from_folder(sources_path, settings.clone())
         .context("couldn't create source manager")?;
 
@@ -115,6 +129,7 @@ async fn main() -> anyhow::Result<()> {
 
     let app = Router::new()
         .route("/health-check", get(health_check))
+        .merge(anilist::routes())
         .merge(manga::routes())
         .merge(job::routes())
         .merge(settings::routes())

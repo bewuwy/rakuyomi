@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "\n                INSERT INTO manga_state (source_id, manga_id, anilist_auto_sync)\n                VALUES (?1, ?2, ?3)\n                ON CONFLICT DO UPDATE SET\n                    anilist_auto_sync = excluded.anilist_auto_sync\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "8c0d1125360f729fede6868a550f65ae75ff0c9004c457e3d3e27c3e22916a73"
+}

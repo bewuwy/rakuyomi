@@ -51,6 +51,8 @@ This fork:
 
 ## Installation & Usage
 
+See [Features](docs/src/user-guide/features.md) in the guide for a full list of features.
+
 For detailed installation and usage instructions, please check out the [Installation](https://tachibana-shin.github.io/rakuyomi/user-guide/installation/README.html) and [Quickstart](https://tachibana-shin.github.io/rakuyomi/user-guide/quickstart) sections on our user guide!
 
 ## Contributing

@@ -671,6 +671,47 @@ end
 
 --- @private
 --- @param chapter Chapter
+--- @param force_sync boolean|nil If true, sync even if auto-sync is disabled
+function ChapterListing:syncAniListLastRead(chapter, force_sync)
+  local chapter_number = chapter.chapter_num
+  local manga_title = self.manga and self.manga.title or nil
+  local source_id = chapter.source_id
+  local manga_id = chapter.manga_id
+
+  if chapter_number == nil or manga_title == nil or source_id == nil or manga_id == nil then
+    return
+  end
+
+  Trapper:wrap(function()
+    -- Check if auto-sync is enabled (unless force_sync is true)
+    if not force_sync then
+      local auto_sync_response = Backend.getAniListAutoSync(source_id, manga_id)
+      if auto_sync_response.type == 'SUCCESS' and auto_sync_response.body then
+        if not auto_sync_response.body.auto_sync then
+          logger.info("AniList auto-sync disabled for this manga, skipping")
+          return
+        end
+      end
+    end
+
+    local response = Backend.syncAniListLastRead(source_id, manga_id, manga_title, chapter_number)
+
+    if response.type == 'ERROR' then
+      logger.warn("AniList sync failed: ", response.message)
+      return
+    end
+
+    local body = response.body
+
+    if body ~= nil and body.message ~= nil then
+      local prefix = body.synced and "AniList sync: " or "AniList sync skipped: "
+      logger.info(prefix, body.message)
+    end
+  end)
+end
+
+--- @private
+--- @param chapter Chapter
 --- @param download_job DownloadChapter|nil
 function ChapterListing:openChapterOnReader(chapter, download_job)
   self:downloadChapter(chapter, download_job, function(manga_path)
@@ -696,6 +737,8 @@ function ChapterListing:openChapterOnReader(chapter, download_job)
       Backend.markChapterAsRead(chapter.source_id, chapter.manga_id, chapter.id)
 
       self:updateChapterList()
+
+      self:syncAniListLastRead(chapter)
 
       if nextChapter ~= nil then
         logger.info("opening next chapter", nextChapter)
